@@ -1,15 +1,16 @@
 const express = require('express');
-const {getCourses,addCourse,updateCourse,deleteCourse } = require('../controllers/coursecontrollers');
-
-
+const handlers = require('../controllers/coursecontrollers');
+const { authenticateToken } = require('../middlewares/authmiddleware');
 const router = express.Router();
-
-// Public route
-router.get('/', getCourses);
-
-// Protected routes
-router.post('/',  addCourse);    // Add a new course
-router.put('/:id', updateCourse); // Update a course
-router.delete('/:id', deleteCourse); // Delete a course
-
+router.use(authenticateToken);
+router.param('id', (req, res, next, id) => /^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Invalid course ID' }));
+router.param('fileId', (req, res, next, id) => /^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Invalid file ID' }));
+router.get('/', handlers.getCourses);
+router.post('/', handlers.addCourse);
+router.put('/:id', handlers.updateCourse);
+router.delete('/:id', handlers.deleteCourse);
+router.get('/:id/files', handlers.listFiles);
+router.post('/:id/files', express.raw({ type: 'application/octet-stream', limit: '3mb' }), handlers.uploadFile);
+router.get('/:id/files/:fileId', handlers.downloadFile);
+router.delete('/:id/files/:fileId', handlers.deleteFile);
 module.exports = router;

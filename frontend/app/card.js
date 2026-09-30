@@ -1,41 +1,5 @@
-'use client'
-import React, { useState } from 'react';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
-import CardMedia from '@mui/material/CardMedia';
-import Typography from '@mui/material/Typography';
-import CardActionArea from '@mui/material/CardActionArea';
-
-
-const MyCard = ({course,onClick}) => {
-
-  return (
-    <>
-      <Card sx={{ maxWidth: 345,marginTop:3,marginLeft:12 }} onClick={onClick} >
-        <CardActionArea>
-          <CardMedia
-            component="img"
-            height="140"
-            image={course.image}
-            alt={course.coursename}
-          />
-          <CardContent>
-            <Typography gutterBottom variant="h5" component="div">
-              {course.coursename}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Code:{course.coursecode}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Credits:{course.credits}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {course.description}
-            </Typography>
-          </CardContent>
-
-        </CardActionArea>
-        </Card>
-        </>)
+'use client';
+import { Card, CardContent, CardMedia, Typography, CardActionArea, Box } from '@mui/material';
+export default function MyCard({ course, onClick }) {
+  return <Card sx={{ height: '100%' }}><CardActionArea onClick={onClick} sx={{ height: '100%' }}>{/^https?:\/\//i.test(course.image || '') ? <CardMedia component="img" height="140" image={course.image} alt={course.coursename} /> : <Box sx={{ height: 100, bgcolor: '#e8eefc', display: 'grid', placeItems: 'center' }}><Typography variant="h4" color="primary">{course.coursecode}</Typography></Box>}<CardContent><Typography variant="h6">{course.coursename}</Typography><Typography color="text.secondary">{course.credits} credits</Typography><Typography sx={{ mt: 1, overflowWrap: 'anywhere' }}>{course.description}</Typography><Typography color="primary" sx={{ mt: 2 }}>Open course & files →</Typography></CardContent></CardActionArea></Card>;
 }
-export default MyCard;

@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS auth (
+  id SERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS course (
+  id SERIAL PRIMARY KEY, coursename TEXT NOT NULL, coursecode TEXT NOT NULL,
+  credits NUMERIC NOT NULL, description TEXT DEFAULT '', image TEXT DEFAULT ''
+);
+ALTER TABLE course ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES auth(id);
+CREATE INDEX IF NOT EXISTS course_owner_idx ON course(user_id);
+CREATE TABLE IF NOT EXISTS course_file (
+  id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, data BYTEA NOT NULL, size INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS course_file_course_idx ON course_file(course_id);

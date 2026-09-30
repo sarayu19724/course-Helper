@@ -10,7 +10,7 @@ const authenticateToken = (req, res, next) => {
 
   jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
     if (err) {
-      return res.json({ error: "Invalid or expired token" });
+      return res.status(401).json({ error: "Session expired. Please log in again." });
     }
     req.user = user; // Attach user info to request
     next();
