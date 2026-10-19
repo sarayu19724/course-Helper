@@ -13,3 +13,16 @@ CREATE TABLE IF NOT EXISTS course_file (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS course_file_course_idx ON course_file(course_id);
+ALTER TABLE auth ADD COLUMN IF NOT EXISTS email TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS auth_email_unique ON auth(lower(email));
+-- Historical courses are private until their owner chooses to share them.
+ALTER TABLE course ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE course ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT '';
+ALTER TABLE course ADD COLUMN IF NOT EXISTS semester TEXT NOT NULL DEFAULT '';
+ALTER TABLE course_file ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES auth(id);
+CREATE TABLE IF NOT EXISTS course_link (
+ id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE,
+ user_id INTEGER NOT NULL REFERENCES auth(id), title TEXT NOT NULL, url TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS course_link_course_idx ON course_link(course_id);

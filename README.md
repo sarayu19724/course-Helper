@@ -1,28 +1,40 @@
 # Course Helper
 
-A private course library built with Next.js, Express, and PostgreSQL. Create an account, save course details, and upload or download materials after logging in. Every course and file belongs to its creator.
+A shared course library built with Next.js, Express, and PostgreSQL. Everyone can browse shared courses and download materials. Log in to create courses, upload files, or add Drive/website links.
 
-## Local setup
+## Run locally
 
-1. Install Node.js and PostgreSQL. Create a database named `course_helper`.
-2. In `backend`, run `npm install`, copy `.env.example` to `.env`, and supply your database credentials and a long random `JWT_SECRET`. Use `DATABASE_SSL=false` for local PostgreSQL; use verified TLS for a hosted database. `DATABASE_URL` is also supported.
-3. In `backend`, run `npm run migrate`, then `npm start` (port 5000).
-4. In `frontend`, run `npm install`, copy `.env.example` to `.env.local`, then run `npm run dev` (port 3000).
-5. Visit http://localhost:3000, create an account, log in, and add a course. Open the course to upload files. Refresh or log out and back in to retrieve them.
+1. Configure `backend/.env` using `.env.example` with your PostgreSQL/Neon credentials and a long random `JWT_SECRET`.
+2. In `backend`, install dependencies with `npm install`, run `node api/db/migrate.js`, then `node api/index.js`.
+3. In `frontend`, install dependencies with `npm install`, copy `.env.example` to `.env.local`, and run `npm run dev`.
+4. Open http://localhost:3000. The backend runs on port 5000.
 
-Next.js does not load the old `frontend/process.env` filename. Use `.env.local`, and restart the frontend after changing its API URL.
+If the npm shortcut fails on this Windows installation, use `node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js"` in place of `npm`.
 
-## Existing installations
+Next.js ignores the old `frontend/process.env` filename. Set `NEXT_PUBLIC_API_URL` in `.env.local` and restart the frontend after changes.
 
-Run the migration against your existing database before running this version. It adds ownership and file storage without deleting existing courses. Old courses have no owner and remain hidden; an administrator must explicitly assign their `user_id` to the correct account. Do not assign all historical courses to every user.
+## Database migration
 
-## Deployment
+Run the migration again for this version. It is additive and repeatable: it adds email, course sharing, department/semester, resource contributors, and links. Existing courses remain private. Historical courses without an owner remain hidden until an administrator assigns the correct owner. The owner can explicitly turn on sharing in Edit course details. Turning sharing on exposes all resources in that course to everyone; turning it off hides them again.
 
-Set `NEXT_PUBLIC_API_URL` to the public HTTPS backend URL before building the frontend. Set backend `FRONTEND_URL` to your exact frontend origin (comma-separated origins supported), configure PostgreSQL and `JWT_SECRET`, and run the migration once. Deploy both services. Local source changes do not update an existing deployment.
+No cloud schema changes are performed by editing source files. The app needs the migration before the new API can operate.
 
-Files are stored persistently in PostgreSQL, limited to 3 MB each, and delivered as authenticated downloads. This is suitable for small notes and assignments. Large videos or growing libraries need private object storage and account storage quotas. Back up PostgreSQL to protect course details and files together.
+## Contributing
 
-## Checks
+- Create a course with name, code, optional credits, department, semester, and description. New courses are shared by default; switch sharing off for a private course.
+- The course opens after creation. Choose multiple files at once or add any number of named Drive/website links. Each upload is saved individually; earlier successes are retained if a later file fails.
+- Direct uploads are limited to 3 MB each. Larger documents, videos, and folders can be shared through Drive links. There is no application count limit, but database capacity and hosting quotas still apply.
+- Drive permissions are managed in Drive. Adding a link does not change sharing permissions.
+- Logged-in users can contribute to any shared course. Course creators can edit/delete their course and moderate its resources. Contributors can delete their own resources. Other users cannot edit or delete them.
+- Course files are stored in PostgreSQL and downloaded as attachments. Back up the database. Large deployments should move binary files to object storage and add quotas/moderation.
 
-- `cd backend` then `npm test`: API regression tests, including authentication, ownership, validation, and file round trips using a test database adapter.
-- `cd frontend` then `npm run lint` and `npm run build`.
+## Login
+
+Signup accepts `@gmail.com` and `@iitk.ac.in` addresses, a username, and a new Course Helper password. Login accepts email or username. Existing username/password accounts continue to work. Email/password signup does not verify mailbox ownership and is not proof of college membership; browsing is intentionally public. Google sign-in is not included.
+
+## Deployment and checks
+
+Set `NEXT_PUBLIC_API_URL` to the HTTPS backend before building. Set `FRONTEND_URL` on the backend to the exact frontend origin (comma-separated origins supported). Configure PostgreSQL and `JWT_SECRET`, and run the migration before deploying both services.
+
+- Backend: `node --test` covers public/private access, shared uploads, links, downloads, owner-only mutations, and email/username login using an in-memory database adapter. These tests do not replace a live database check.
+- Frontend: `npm run lint` and `npm run build`.

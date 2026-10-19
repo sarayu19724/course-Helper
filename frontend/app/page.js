@@ -1,40 +1,62 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Grid, Typography } from '@mui/material';
+import { Alert, Button, TextField, MenuItem } from '@mui/material';
 import Link from 'next/link';
 import MyCard from './card';
 import DialogForm from './form';
 import Viewcard from './viewcard';
 import Nav from './navbar';
 import { api, errorMessage } from './api';
+import { savedSession, restoreSession, clearSession } from './session.mjs';
 export default function Home() {
   const [courses, setCourses] = useState([]);
   const [selected, setSelected] = useState(null);
   const [open, setOpen] = useState(false);
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [user, setUser] = useState(null);
+  const [authStatus, setAuthStatus] = useState('checking');
+  const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [department, setDepartment] = useState('All departments');
+  const [tab, setTab] = useState('all');
   useEffect(() => {
-    let active = true;
-    function sync() {
-      const token = localStorage.getItem('jwtToken');
-      setLoggedIn(Boolean(token)); setCourses([]); setSelected(null); setOpen(false); setError('');
-      if (!token) { setLoading(false); return; }
-      setLoading(true);
-      api.get('/courses').then(({ data }) => { if (active && localStorage.getItem('jwtToken') === token) setCourses(data); }).catch(error => { if (active) setError(errorMessage(error)); }).finally(() => { if (active) setLoading(false); });
+    let active = true, generation = 0;
+    async function sync() {
+      const current = ++generation;
+      const cached = savedSession(localStorage);
+      setUser(cached?.user || null);
+      setAuthStatus(cached ? 'authenticated' : localStorage.getItem('jwtToken') ? 'checking' : 'guest');
+      setCourses([]); setSelected(null); setOpen(false); setError(''); setAuthError(''); setLoading(true);
+      const sessionRequest = restoreSession(api, localStorage).then(result => {
+        if (result && active && current === generation) {
+          setUser(result.user); setAuthStatus(result.status); setAuthError(result.error);
+        }
+      });
+      const coursesRequest = (async () => { try {
+        const { data } = await api.get('/courses');
+        if (!Array.isArray(data)) throw new Error('Invalid course response');
+        if (active && current === generation) setCourses(data);
+      } catch (error) { if (active && current === generation) setError(errorMessage(error)); }
+      finally { if (active && current === generation) setLoading(false); } })();
+      await Promise.all([sessionRequest, coursesRequest]);
     }
     sync(); window.addEventListener('auth-change', sync); window.addEventListener('storage', sync);
     return () => { active = false; window.removeEventListener('auth-change', sync); window.removeEventListener('storage', sync); };
   }, []);
-  return <><Nav loggedIn={loggedIn} /><Box component="main" sx={{ maxWidth: 1100, mx: 'auto', p: { xs: 2, md: 4 } }}>
-    <Typography variant="h4" sx={{ mb: 1 }}>Your course library</Typography><Typography color="text.secondary" sx={{ mb: 3 }}>Keep your courses and study files together, ready whenever you log in.</Typography>
-    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}<Button onClick={() => window.location.reload()}>Retry</Button></Alert>}
-    {loading ? <Typography>Loading your courses…</Typography> : !loggedIn ? <Box><Typography sx={{ mb: 2 }}>Log in or create an account to save your own courses and files.</Typography><Button component={Link} href="/login" variant="contained">Log in</Button> <Button component={Link} href="/signup">Create account</Button></Box> : <>
-      <Button variant="contained" onClick={() => setOpen(true)} sx={{ mb: 3 }}>Add course</Button>
-      {!courses.length && !error && <Typography>No courses yet. Add a course, then open it to upload your files.</Typography>}
-      <Grid container spacing={3}>{courses.map(course => <Grid size={{ xs: 12, sm: 6, md: 4 }} key={course.id}><MyCard course={course} onClick={() => setSelected(course)} /></Grid>)}</Grid>
-      <DialogForm open={open} onClose={() => setOpen(false)} onSuccess={course => setCourses(previous => [course, ...previous])} />
-      {selected && <Viewcard key={selected.id} open course={selected} onClose={() => setSelected(null)} onUpdate={(id, updated) => { setCourses(previous => previous.map(item => item.id === id ? updated : item)); setSelected(updated); }} onDelete={id => { setCourses(previous => previous.filter(item => item.id !== id)); setSelected(null); }} />}
-    </>}
-  </Box></>;
+  const filtered = courses.filter(course => (tab !== 'mine' || course.user_id === user?.id) && (department === 'All departments' || course.department === department) && `${course.coursename} ${course.coursecode} ${course.description}`.toLowerCase().includes(query.toLowerCase()));
+  const departments = [...new Set(courses.map(course => course.department).filter(Boolean))].sort();
+  function update(id, changed) { setCourses(previous => previous.map(item => item.id === id ? { ...item, ...changed } : item)); setSelected(previous => previous?.id === id ? { ...previous, ...changed } : previous); }
+  const addButton = user ? <Button variant="contained" onClick={() => setOpen(true)}>+ Add a course</Button> : authStatus === 'checking' ? <Button disabled>Checking login…</Button> : authStatus === 'unavailable' ? <Button variant="outlined" onClick={() => window.dispatchEvent(new Event('auth-change'))}>Retry connection</Button> : <Button variant="contained" component={Link} href="/login">Log in to add a course</Button>;
+  return <><Nav user={user} authStatus={authStatus} onLogout={() => { clearSession(localStorage); setTab('all'); window.dispatchEvent(new Event('auth-change')); }} /><main className="library-shell">
+    <section className="page-heading"><div><h1>Courses</h1><p>{user ? 'Browse courses or add your files and links.' : 'Browse course files and links.'}</p></div>{addButton}</section>
+    {authError && <Alert severity="warning" sx={{ mb: 2 }}>{authError}<Button onClick={() => window.dispatchEvent(new Event('auth-change'))}>Retry</Button></Alert>}
+    <div className="library-toolbar"><div><h2>All resources</h2><p>{courses.filter(c => c.is_public).length} shared courses</p></div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><TextField label="Search name or course code" size="small" value={query} onChange={event => setQuery(event.target.value)} /><TextField select label="Department" size="small" value={department} onChange={event => setDepartment(event.target.value)} sx={{ minWidth: 180 }}><MenuItem value="All departments">All departments</MenuItem>{departments.map(item => <MenuItem key={item} value={item}>{item}</MenuItem>)}</TextField></div></div>
+    <div className="library-tabs"><button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>All courses</button>{user && <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>Created by me</button>}</div>
+    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}<Button onClick={() => window.dispatchEvent(new Event('auth-change'))}>Retry</Button></Alert>}
+    {loading ? <div className="empty-library" role="status">Opening the library…</div> : filtered.length ? <div className="course-grid">{filtered.map(course => <MyCard key={course.id} course={course} onClick={() => setSelected(course)} />)}</div> : !error && <div className="empty-library"><div className="empty-icon" aria-hidden="true">▤</div><h3>{query || department !== 'All departments' ? 'No matching courses yet' : 'No courses yet'}</h3><p>{query || department !== 'All departments' ? 'Try a different course name, code, or department.' : 'Add a course, then upload files or share a Drive link.'}</p>{addButton}</div>}
+
+    {user && <DialogForm open={open} onClose={() => setOpen(false)} onSuccess={course => { setCourses(previous => [course, ...previous]); setSelected(course); }} />}
+    {selected && <Viewcard key={selected.id} open course={selected} user={user} onClose={() => setSelected(null)} onUpdate={update} onDelete={id => { setCourses(previous => previous.filter(item => item.id !== id)); setSelected(null); }} />}
+  </main></>;
 }

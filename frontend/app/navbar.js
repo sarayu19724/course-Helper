@@ -1,6 +1,5 @@
 'use client';
-import { AppBar, Toolbar, Typography, Button } from '@mui/material';
 import Link from 'next/link';
-export default function Nav({ loggedIn }) {
-  return <AppBar position="static"><Toolbar><Typography variant="h6" sx={{ flexGrow: 1 }}>Course Helper</Typography>{loggedIn ? <Button color="inherit" onClick={() => { localStorage.removeItem('jwtToken'); window.dispatchEvent(new Event('auth-change')); }}>Log out</Button> : <Button color="inherit" component={Link} href="/login">Log in</Button>}</Toolbar></AppBar>;
-}
+import { Button } from '@mui/material';
+export function Brand() { return <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">▤</span>Course Helper</Link>; }
+export default function Nav({ user, authStatus = 'guest', onLogout }) { return <header className="site-nav"><div className="nav-inner"><Brand /><div className="nav-links">{user ? <><span style={{ fontSize: 13 }}>{user.username}</span><Button onClick={onLogout}>Log out</Button></> : authStatus === 'checking' ? <span role="status">Checking login…</span> : authStatus === 'unavailable' ? <Button onClick={onLogout}>Clear session</Button> : <><Button component={Link} href="/login">Log in</Button><Button component={Link} href="/signup" variant="contained">Sign up</Button></>}</div></div></header>; }

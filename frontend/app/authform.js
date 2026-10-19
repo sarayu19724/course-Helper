@@ -1,27 +1,37 @@
 'use client';
 import { useState } from 'react';
-import { Alert, Box, Button, TextField, Typography } from '@mui/material';
+import { Alert, Button, TextField } from '@mui/material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Brand } from './navbar';
 import { api, errorMessage } from './api';
+import { saveSession } from './session.mjs';
 export default function AuthForm({ signup = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [created, setCreated] = useState(false);
   const router = useRouter();
+  const registering = signup && !created;
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     const data = new FormData(event.currentTarget);
     try {
-      const response = await api.post(signup ? '/auth/register' : '/auth/login', { username: data.get('username'), password: data.get('password') });
-      if (signup) router.push('/login?registered=1');
+      const response = await api.post(registering ? '/auth/register' : '/auth/login', { username: data.get('username'), email: data.get('email'), password: data.get('password') });
+      if (registering) setCreated(true);
       else {
-        if (!response.data.token) throw new Error('Missing session');
-        localStorage.setItem('jwtToken', response.data.token); router.push('/');
+        saveSession(localStorage, response.data.token, response.data.user);
+        window.dispatchEvent(new Event('auth-change'));
+        router.replace('/');
       }
-    } catch (error) { setError(errorMessage(error)); } finally { setBusy(false); }
+    } catch (error) { setError(error.isAxiosError ? errorMessage(error) : error.message); } finally { setBusy(false); }
   }
-  return <Box component="main" sx={{ maxWidth: 440, mx: 'auto', px: 3, py: 8 }}><Link href="/">← Course Helper</Link><Typography variant="h4" sx={{ mt: 4 }}>{signup ? 'Create your account' : 'Welcome back'}</Typography><Typography sx={{ my: 2 }}>Your courses and files, saved in one place.</Typography>
-    {error && <Alert severity="error">{error}</Alert>}
-    <Box component="form" onSubmit={submit}><TextField name="username" label="Username" required fullWidth margin="normal" autoComplete="username" slotProps={{ htmlInput: { minLength: 3, maxLength: 100 } }} disabled={busy} /><TextField name="password" label="Password" type="password" required fullWidth margin="normal" autoComplete={signup ? 'new-password' : 'current-password'} slotProps={{ htmlInput: { minLength: signup ? 8 : 1 } }} helperText={signup ? 'At least 8 characters; maximum 72 bytes.' : undefined} disabled={busy} /><Button type="submit" variant="contained" fullWidth disabled={busy} sx={{ my: 2 }}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</Button></Box><Link href={signup ? '/login' : '/signup'}>{signup ? 'Already have an account? Log in' : 'New here? Create an account'}</Link>
-  </Box>;
+  return <main className="auth-page"><Brand /><section className="auth-form"><h1>{registering ? 'Create an account' : 'Log in'}</h1><p className="intro">{registering ? 'Sign up to add courses, files, and links.' : 'Use your email or username to continue.'}</p>
+    {created && <Alert severity="success" sx={{ mb: 2 }}>Account created. Log in below to continue.</Alert>}{error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    <form onSubmit={submit}>
+    {registering && <TextField name="email" label="Email" placeholder="you@iitk.ac.in" helperText="Gmail or IITK email address" type="email" required fullWidth margin="normal" autoComplete="email" disabled={busy} />}
+    <TextField name="username" label={registering ? 'Username' : 'Email or username'} required fullWidth margin="normal" autoComplete="username" slotProps={{ htmlInput: registering ? { minLength: 3, maxLength: 50, pattern: '[a-zA-Z0-9_.\\-]+' } : { maxLength: 254 } }} disabled={busy} />
+    <TextField name="password" label="Password" type="password" required fullWidth margin="normal" autoComplete={registering ? 'new-password' : 'current-password'} slotProps={{ htmlInput: { minLength: registering ? 8 : 1 } }} helperText={registering ? 'At least 8 characters. Use a new password for this app.' : undefined} disabled={busy} />
+    <Button type="submit" variant="contained" fullWidth disabled={busy} sx={{ mt: 2, py: 1.5 }}>{busy ? 'Please wait…' : registering ? 'Create account' : 'Log in'}</Button></form>
+    <p className="auth-switch">{registering ? <>Already have an account? <Link href="/login">Log in</Link></> : <>No account yet? <Link href="/signup">Sign up</Link></>}</p><p className="auth-switch"><Link href="/">Back to courses</Link></p>
+    </section></main>;
 }
